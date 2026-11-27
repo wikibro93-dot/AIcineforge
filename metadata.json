@@ -1,0 +1,12 @@
+{
+  "name": "CineForge AI Film Studio",
+  "description": "Professional AI Film Studio for creating multi-scene cinematic masterpieces with consistent characters.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

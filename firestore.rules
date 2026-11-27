@@ -1,0 +1,227 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "waqasali5991@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isNotSuspended() {
+      return isAuthenticated() &&
+        (!exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role != 'suspended');
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() <= 254 && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['id', 'email', 'credits', 'creditsReserved', 'plan', 'role', 'createdAt']) &&
+             hasOnlyAllowedFields([
+               'id', 'email', 'displayName', 'photoURL', 'bio', 'phoneNumber', 'extraInfo',
+               'credits', 'creditsReserved', 'creditsExpiry', 'totalCreditsUsed', 'totalSpent',
+               'polarCustomerId', 'plan', 'createdAt', 'role', 'bankDetails'
+             ]) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.email is string && isValidEmail(data.email) &&
+             data.credits is number && data.credits >= 0 &&
+             data.creditsReserved is number && data.creditsReserved >= 0 &&
+             (!('creditsExpiry' in data) || (data.creditsExpiry is string && data.creditsExpiry.size() <= 100)) &&
+             (!('totalCreditsUsed' in data) || (data.totalCreditsUsed is number && data.totalCreditsUsed >= 0)) &&
+             (!('totalSpent' in data) || (data.totalSpent is number && data.totalSpent >= 0)) &&
+             (!('polarCustomerId' in data) || (data.polarCustomerId is string && data.polarCustomerId.size() <= 200)) &&
+             data.plan in ['free', 'starter', 'pro', 'studio'] &&
+             data.role in ['admin', 'user', 'suspended'] &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 2000)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000)) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 40)) &&
+             (!('extraInfo' in data) || (data.extraInfo is string && data.extraInfo.size() <= 2000));
+    }
+
+    function isValidVideo(data) {
+      return hasRequiredFields(['userId', 'title', 'prompt', 'quality', 'durationSeconds', 'status', 'progress', 'storyboard', 'creditsReserved', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'userId', 'title', 'prompt', 'quality', 'durationSeconds', 'status', 'progress', 'storyboard', 'creditsReserved', 'generatedClips', 'finalVideoUrl', 'thumbnailUrl', 'createdAt']) &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
+             data.prompt is string && data.prompt.size() > 0 && data.prompt.size() <= 4000 &&
+             data.quality in ['480p', '720p', '1080p', '4k'] &&
+             data.durationSeconds is number && data.durationSeconds > 0 &&
+             data.status in ['pending', 'planning', 'generating', 'stitching', 'completed', 'failed'] &&
+             data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+             data.creditsReserved is number && data.creditsReserved >= 0;
+    }
+
+    function isValidFilmProject(data) {
+      return hasRequiredFields(['userId', 'title', 'status', 'createdAt']) &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
+             (!('director' in data) || (data.director is string && data.director.size() <= 120)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 4000)) &&
+             (!('genre' in data) || (data.genre is string && data.genre.size() <= 60)) &&
+             (!('aspectRatio' in data) || data.aspectRatio in ['16:9', '9:16', '1:1', '21:9']) &&
+             (!('quality' in data) || data.quality in ['480p', '720p', '1080p', '4k']) &&
+             (!('isPublic' in data) || data.isPublic is bool) &&
+             (!('soundtrackMood' in data) || (data.soundtrackMood is string && data.soundtrackMood.size() <= 120)) &&
+             (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 2000)) &&
+             data.status in ['draft', 'scripting', 'producing', 'completed', 'failed'];
+    }
+
+    function isValidCharacter(data) {
+      return hasRequiredFields(['projectId', 'name']) &&
+             data.projectId is string && data.projectId.size() <= 128 &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 900000)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+             (!('roleInstructions' in data) || (data.roleInstructions is string && data.roleInstructions.size() <= 2000)) &&
+             (!('isAiGenerated' in data) || data.isAiGenerated is bool);
+    }
+
+    function isValidScene(data) {
+      return hasRequiredFields(['projectId', 'order', 'status']) &&
+             data.projectId is string && data.projectId.size() <= 128 &&
+             data.order is number && data.order >= 0 &&
+             (!('title' in data) || (data.title is string && data.title.size() <= 200)) &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 200)) &&
+             (!('script' in data) || (data.script is string && data.script.size() <= 10000)) &&
+             (!('visualPrompt' in data) || (data.visualPrompt is string && data.visualPrompt.size() <= 10000)) &&
+             (!('prompt' in data) || (data.prompt is string && data.prompt.size() <= 15000)) &&
+             (!('characterIds' in data) || (data.characterIds is list && data.characterIds.size() <= 50)) &&
+             (!('castIds' in data) || (data.castIds is list && data.castIds.size() <= 50)) &&
+             (!('storyboardUrl' in data) || (data.storyboardUrl is string && data.storyboardUrl.size() <= 900000)) &&
+             (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 4000)) &&
+             (!('audioUrl' in data) || (data.audioUrl is string && data.audioUrl.size() <= 900000)) &&
+             (!('shotType' in data) || (data.shotType is string && data.shotType.size() <= 100)) &&
+             (!('mood' in data) || (data.mood is string && data.mood.size() <= 100)) &&
+             (!('generationJobId' in data) || (data.generationJobId is string && data.generationJobId.size() <= 128)) &&
+             data.status in ['pending', 'generating', 'completed', 'failed'];
+    }
+
+    function isValidGenerationJob(data) {
+      return hasRequiredFields(['userId', 'projectId', 'sceneId', 'prompt', 'status', 'creditsCost', 'createdAt']) &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.projectId is string && data.projectId.size() <= 128 &&
+             data.sceneId is string && data.sceneId.size() <= 128 &&
+             data.prompt is string && data.prompt.size() <= 15000 &&
+             data.creditsCost is number && data.creditsCost >= 0 &&
+             data.status in ['pending', 'processing', 'completed', 'failed'] &&
+             (!('aspectRatio' in data) || data.aspectRatio in ['16:9', '9:16', '1:1', '21:9']) &&
+             (!('quality' in data) || data.quality in ['480p', '720p', '1080p', '4k']) &&
+             (!('characterIds' in data) || (data.characterIds is list && data.characterIds.size() <= 50)) &&
+             (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 4000)) &&
+             (!('error' in data) || (data.error is string && data.error.size() <= 1000));
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      // Create: User starts with 0 credits and 'free' plan
+      allow create: if isValidId(userId) &&
+                      isOwner(userId) &&
+                      isValidUser(request.resource.data) &&
+                      request.resource.data.id == userId &&
+                      request.resource.data.credits == 0 &&
+                      request.resource.data.creditsReserved == 0 &&
+                      request.resource.data.plan == 'free' &&
+                      (request.resource.data.role == 'user' ||
+                        (request.auth.token.email == "waqasali5991@gmail.com" && request.auth.token.email_verified == true));
+
+      // Update: Owner can update profile details & reserve/consume credits atomically when not suspended; admin can manage all users
+      allow update: if isValidId(userId) && (
+        (isOwner(userId) &&
+         isNotSuspended() &&
+         isValidUser(request.resource.data) &&
+         request.resource.data.id == resource.data.id &&
+         request.resource.data.role == resource.data.role &&
+         request.resource.data.plan == resource.data.plan &&
+         request.resource.data.credits <= resource.data.credits) ||
+        (isAdmin() && isValidUser(request.resource.data))
+      );
+    }
+
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+      allow list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(videoId) && isNotSuspended() && request.auth.uid == request.resource.data.userId && isValidVideo(request.resource.data);
+      allow update: if isValidId(videoId) && isAdmin() && isValidVideo(request.resource.data);
+      allow delete: if isValidId(videoId) && isNotSuspended() && (request.auth.uid == resource.data.userId || isAdmin());
+    }
+
+    match /filmProjects/{projectId} {
+      allow get: if isValidId(projectId) && (resource.data.isPublic == true || (isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin())));
+      allow list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(projectId) && isNotSuspended() && request.auth.uid == request.resource.data.userId && isValidFilmProject(request.resource.data);
+      allow update: if isValidId(projectId) && isNotSuspended() && (request.auth.uid == resource.data.userId || isAdmin()) && isValidFilmProject(request.resource.data);
+      allow delete: if isValidId(projectId) && isNotSuspended() && (request.auth.uid == resource.data.userId || isAdmin());
+
+      match /characters/{characterId} {
+        allow get: if isValidId(projectId) && isValidId(characterId) && (get(/databases/$(database)/documents/filmProjects/$(projectId)).data.isPublic == true || (isAuthenticated() && (get(/databases/$(database)/documents/filmProjects/$(projectId)).data.userId == request.auth.uid || isAdmin())));
+        allow list: if get(/databases/$(database)/documents/filmProjects/$(projectId)).data.isPublic == true || (isAuthenticated() && (get(/databases/$(database)/documents/filmProjects/$(projectId)).data.userId == request.auth.uid || isAdmin()));
+        allow create, update: if isValidId(projectId) && isValidId(characterId) && isNotSuspended() && (get(/databases/$(database)/documents/filmProjects/$(projectId)).data.userId == request.auth.uid || isAdmin()) && isValidCharacter(request.resource.data);
+        allow delete: if isValidId(projectId) && isValidId(characterId) && isNotSuspended() && (get(/databases/$(database)/documents/filmProjects/$(projectId)).data.userId == request.auth.uid || isAdmin());
+      }
+
+      match /scenes/{sceneId} {
+        allow get: if isValidId(projectId) && isValidId(sceneId) && (get(/databases/$(database)/documents/filmProjects/$(projectId)).data.isPublic == true || (isAuthenticated() && (get(/databases/$(database)/documents/filmProjects/$(projectId)).data.userId == request.auth.uid || isAdmin())));
+        allow list: if get(/databases/$(database)/documents/filmProjects/$(projectId)).data.isPublic == true || (isAuthenticated() && (get(/databases/$(database)/documents/filmProjects/$(projectId)).data.userId == request.auth.uid || isAdmin()));
+        allow create, update: if isValidId(projectId) && isValidId(sceneId) && isNotSuspended() && (get(/databases/$(database)/documents/filmProjects/$(projectId)).data.userId == request.auth.uid || isAdmin()) && isValidScene(request.resource.data);
+        allow delete: if isValidId(projectId) && isValidId(sceneId) && isNotSuspended() && (get(/databases/$(database)/documents/filmProjects/$(projectId)).data.userId == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /purchases/{purchaseId} {
+      allow get: if isValidId(purchaseId) && isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /generationJobs/{jobId} {
+      allow get: if isValidId(jobId) && isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(jobId) && isNotSuspended() && request.auth.uid == request.resource.data.userId && isValidGenerationJob(request.resource.data);
+      allow update: if isValidId(jobId) && isNotSuspended() && (request.auth.uid == resource.data.userId || isAdmin()) && isValidGenerationJob(request.resource.data);
+      allow delete: if isValidId(jobId) && isAdmin();
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

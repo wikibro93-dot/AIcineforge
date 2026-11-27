@@ -1,0 +1,10 @@
+{
+  "projectId": "openai-alt",
+  "appId": "1:1042240787092:web:4312c6066c402fd9469a81",
+  "apiKey": "AIzaSyDbVwngsrl8ClgOS2RrSpUDYl48UBJWbew",
+  "authDomain": "openai-alt.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-494c82a4-f71d-4f55-b3da-fb2595968ecd",
+  "storageBucket": "openai-alt.firebasestorage.app",
+  "messagingSenderId": "1042240787092",
+  "measurementId": ""
+}

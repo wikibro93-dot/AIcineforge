@@ -1,0 +1,177 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Core user profile and credit balance.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "bio": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "extraInfo": { "type": "string" },
+        "credits": { "type": "number", "description": "Available video credits." },
+        "creditsReserved": { "type": "number", "description": "Credits locked for active generation jobs." },
+        "creditsExpiry": { "type": "string", "format": "date-time", "description": "Date when current monthly credits reset (0-day rollover)." },
+        "totalCreditsUsed": { "type": "number", "description": "Lifetime credits consumed by the user." },
+        "totalSpent": { "type": "number", "description": "Total USD spent via Polar.sh." },
+        "polarCustomerId": { "type": "string" },
+        "plan": { "type": "string", "enum": ["free", "starter", "pro", "studio"] },
+        "role": { "type": "string", "enum": ["admin", "user", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "credits", "creditsReserved", "plan", "role", "createdAt"]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Main video generation job and metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "prompt": { "type": "string" },
+        "quality": { "type": "string", "enum": ["480p", "720p", "1080p", "4k"] },
+        "durationSeconds": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "planning", "generating", "stitching", "completed", "failed"] },
+        "progress": { "type": "number" },
+        "storyboard": { "type": "object" },
+        "creditsReserved": { "type": "number" },
+        "finalVideoUrl": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "prompt", "quality", "durationSeconds", "status", "progress", "storyboard", "creditsReserved", "createdAt"]
+    },
+    "FilmProject": {
+      "title": "Film Project",
+      "description": "A multi-scene cinematic project with a defined cast.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "director": { "type": "string" },
+        "description": { "type": "string" },
+        "genre": { "type": "string" },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1", "21:9"] },
+        "quality": { "type": "string", "enum": ["480p", "720p", "1080p", "4k"] },
+        "status": { "type": "string", "enum": ["draft", "scripting", "producing", "completed", "failed"] },
+        "isPublic": { "type": "boolean", "description": "Whether the project can be viewed via a shareable link." },
+        "soundtrackMood": { "type": "string", "description": "Global soundtrack mood for the film." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "status", "createdAt"]
+    },
+    "Character": {
+      "title": "Character",
+      "description": "A character in a film project.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "name": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "description": { "type": "string" },
+        "roleInstructions": { "type": "string", "description": "Specific role instructions or character prompts from the director." },
+        "isAiGenerated": { "type": "boolean" }
+      },
+      "required": ["projectId", "name"]
+    },
+    "Scene": {
+      "title": "Scene",
+      "description": "A single scene within a film project.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "order": { "type": "number" },
+        "title": { "type": "string" },
+        "location": { "type": "string", "description": "The setting or location of the scene." },
+        "script": { "type": "string" },
+        "visualPrompt": { "type": "string", "description": "User-defined detailed visual description for AI generation." },
+        "prompt": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "audioUrl": { "type": "string" },
+        "storyboardUrl": { "type": "string", "description": "URL for the AI-generated storyboard image." },
+        "shotType": { "type": "string", "description": "Cinematic shot type (e.g. Wide Shot, Close-up)." },
+        "mood": { "type": "string", "description": "Scene-specific mood or soundtrack vibe." },
+        "generationJobId": { "type": "string", "description": "Associated queued video generation job ID." },
+        "characterIds": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "IDs of characters present in this scene."
+        },
+        "status": { "type": "string", "enum": ["pending", "generating", "completed", "failed"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "order", "status"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Polar.sh order and subscription credit purchase ledger.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "productId": { "type": "string" },
+        "polarOrderId": { "type": "string" },
+        "polarSubscriptionId": { "type": "string" },
+        "amount": { "type": "number" },
+        "credits": { "type": "number" },
+        "type": { "type": "string", "enum": ["one-time", "subscription"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productId", "amount", "credits", "type", "createdAt"]
+    },
+    "GenerationJob": {
+      "title": "Generation Job",
+      "description": "Queued AI video generation job processed by Cloud Functions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "sceneId": { "type": "string" },
+        "prompt": { "type": "string" },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1", "21:9"] },
+        "quality": { "type": "string", "enum": ["480p", "720p", "1080p", "4k"] },
+        "characterIds": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["pending", "processing", "completed", "failed"] },
+        "creditsCost": { "type": "number" },
+        "videoUrl": { "type": "string" },
+        "error": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "sceneId", "prompt", "status", "creditsCost", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles."
+    },
+    "/videos/{videoId}": {
+      "schema": "Video",
+      "description": "Video generation jobs."
+    },
+    "/filmProjects/{projectId}": {
+      "schema": "FilmProject",
+      "description": "Film projects."
+    },
+    "/filmProjects/{projectId}/characters/{characterId}": {
+      "schema": "Character",
+      "description": "Characters within a project."
+    },
+    "/filmProjects/{projectId}/scenes/{sceneId}": {
+      "schema": "Scene",
+      "description": "Scenes within a project."
+    },
+    "/purchases/{purchaseId}": {
+      "schema": "Purchase",
+      "description": "Polar.sh purchase audit log."
+    },
+    "/generationJobs/{jobId}": {
+      "schema": "GenerationJob",
+      "description": "Video generation job queue."
+    }
+  }
+}
